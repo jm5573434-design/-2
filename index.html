@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多人联网在线编辑器</title>
+    <style>
+        :root {
+            --bg: #0f1119;
+            --surface: #1a1d2b;
+            --surface2: #212433;
+            --surface3: #282d3d;
+            --border: #2e3348;
+            --text: #e0e3ed;
+            --text2: #a8adbd;
+            --text3: #6e7385;
+            --accent: #5b8def;
+            --accent-hover: #4a7de0;
+            --accent-glow: rgba(91, 141, 239, 0.25);
+            --danger: #e0556a;
+            --danger-hover: #c94a5d;
+            --danger-glow: rgba(224, 85, 106, 0.25);
+            --warning: #f0a855;
+            --warning-glow: rgba(240, 168, 85, 0.25);
+            --success: #4ec99e;
+            --success-glow: rgba(78, 201, 158, 0.25);
+            --radius-sm: 8px;
+            --radius: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+            --shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+            --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', 'Monaco', monospace;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background-image:
+                radial-gradient(ellipse at 20% 20%, rgba(91, 141, 239, 0.06) 0%, transparent 55%),
+                radial-gradient(ellipse at 80% 60%, rgba(240, 168, 85, 0.04) 0%, transparent 55%),
+                radial-gradient(ellipse at 50% 80%, rgba(78, 201, 158, 0.03) 0%, transparent 55%);
+        }
+
+        /* ============ 粒子背景 ============ */
+        #particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: floatUp linear infinite;
+            opacity: 0;
+        }
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) translateX(0) scale(0);
+                opacity: 0;
+            }
+            5% {
+                opacity: 0.7;
+            }
+            40% {
+                opacity: 0.4;
+            }
+            80% {
+                opacity: 0.05;
+            }
+            100% {
+                transform: translateY(-110vh) translateX(40px) scale(1.8);
+                opacity: 0;
+            }
+        }
+
+        /* ============ 主容器 ============ */
+        #app-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 520px;
+            padding: 20px;
+        }
+        #app-container.editor-mode {
+            max-width: 1100px;
+            width: 96%;
+        }
+
+        /* ============ 卡片 ============ */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 36px 32px;
+            box-shadow: var(--shadow-lg);
+            transition: all var(--transition-slow);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+            border-radius: var(--radius-xl) var(--radius-xl) 1px 1px;
+        }
+        .card:hover {
+            box-shadow: var(--shadow-xl);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        /* ============ 登录页 ============ */
+        .login-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: var(--accent-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 26px;
+            color: var(--accent);
+            border: 2px solid rgba(91, 141, 239, 0.3);
+        }
+        .login-title {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+        .login-subtitle {
+            text-align: center;
+            font-size: 0.875rem;
+            color: var(--text3);
+            margin-bottom: 28px;
+        }
+        .input-group {
+            position: relative;
+            margin-bottom: 18px;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 14px 48px 14px 16px;
+            background: var(--surface2);
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            color: var(--text);
+            font-size: 1rem;
+            font-family: var(--font);
+            transition: all var(--transition);
+            outline: none;
+            letter-spacing: 0.04em;
+        }
+        .input-group input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px var(--accent-glow);
+            background: var(--surface3);
+        }
+        .input-group input.error-shake {
+            border-color: var(--danger) !important;
+            box-shadow: 0 0 0 4px var(--danger-glow) !important;
+            animation: shake 0.5s ease;
+        }
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            15% {
+                transform: translateX(-8px);
+            }
+            30% {
+                transform: translateX(8px);
+            }
+            45% {
+                transform: translateX(-6px);
+            }
+            60% {
+                transform: translateX(6px);
+            }
+            75% {
+                transform: translateX(-3px);
+            }
+            90% {
+                transform: translateX(3px);
+            }
+        }
+        .input-group .toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text3);
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 6px;
+            transition: color var(--transition);
+            z-index: 2;
+        }
+        .input-group .toggle-password:hover {
+            color: var(--text);
+        }
+        .error-msg {
+            color: var(--danger);
+            font-size: 0.8rem;
+            margin-top: -10px;
+            margin-bottom: 12px;
+            min-height: 20px;
+            text-align: center;
+            transition: all var(--transition);
+        }
+        .btn {
+            width: 100%;
+            padding: 14px 20px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+            font-family: var(--font);
+            letter-spacing: 0.02em;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 4px 14px var(--accent-glow);
+        }
+        .btn-primary:hover {
+            background: var(--accent-hover);
+            box-shadow: 0 6px 20px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+        .btn-primary:active {
+            transform: scale(0.97);
+            transition: transform 0.1s;
+        }
+        .btn-danger {
+            background: var(--danger);
+            color: #fff;
+            box-shadow: 0 4px 14px var(--danger-glow);
+        }
+        .btn-danger:hover {
+            background: var(--danger-hover);
+            box-shadow: 0 6px 20px var(--danger-glow);
+            transform: translateY(-1px);
+        }
+        .btn-warning {
+            background: var(--warning);
+            color: #1a1a1a;
+            box-shadow: 0 4px 14px var(--warning-glow);
+        }
+        .btn-warning:hover {
+            filter: brightness(1.08);
+            box-shadow: 0 6px 20px var(--warning-glow);
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: var(--surface3);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover {
+            background: #30354a;
+            border-color: rgba(255, 255, 255, 0.18);
+            transform: translateY(-1px);
+        }
+
+        /* ============ 编辑器模式 ============ */
+        .editor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .editor-header .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success-glow);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+        .status-dot.alone {
+            background: var(--warning);
+            box-shadow: 0 0 8px var(--warning-glow);
+            animation: pulse-dot 3s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                box-shadow: 0 0 6px currentColor;
+            }
+            50% {
+                box-shadow: 0 0 16px currentColor, 0 0 24px currentColor;
+            }
+        }
+        .online-count {
+            font-weight: 700;
+            color: var(--success);
+        }
+        .online-count.alone {
+            color: var(--warning);
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-group .btn {
+            width: auto;
+            padding: 10px 18px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+        .editor-wrapper {
+            position: relative;
+            background: var(--surface2);
+            border: 2px solid var(--border);
+            border-radius: var(--radius-lg);
+            min-height: 420px;
+            transition: all var(--transition);
+            overflow: hidden;
+        }
+        .editor-wrapper:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 6px var(--accent-glow);
+        }
+        #editor {
+            width: 100%;
+            min-height: 420px;
+            max-height: 65vh;
+            padding: 20px 24px;
+            font-size: 1rem;
+            line-height: 1.75;
+            color: var(--text);
+            outline: none;
+            overflow-y: auto;
+            font-family: var(--font);
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            background: transparent;
+            border: none;
+            resize: vertical;
+        }
+        #editor:empty::before {
+            content: '开始编辑... 多人可同时在此协作编辑内容 ✨';
+            color: var(--text3);
+            pointer-events: none;
+            font-style: italic;
+        }
+        #editor::-webkit-scrollbar {
+            width: 6px;
+        }
+        #editor::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #editor::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 10px;
+        }
+        #editor::-webkit-scrollbar-thumb:hover {
+            background: var(--text3);
+        }
+        .save-indicator {
+            position: absolute;
+            bottom: 14px;
+            right: 20px;
+            font-size: 0.75rem;
+            color: var(--success);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        .save-indicator.fading {
+            opacity: 0;
+        }
+        .remote-cursor-hint {
+            position: absolute;
+            top: 12px;
+            right: 20px;
+            font-size: 0.7rem;
+            color: var(--warning);
+            font-weight: 500;
+            pointer-events: none;
+            animation: fadeInOut 2s ease-in-out;
+        }
+        @keyframes fadeInOut {
+            0% {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+            25% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            75% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+        }
+
+        /* ============ 模态窗口 ============ */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.25s ease;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .modal-overlay.closing {
+            animation: fadeOut 0.2s ease forwards;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        @keyframes fadeOut {
+            from {
+                opacity: 1;
+            }
+            to {
+                opacity: 0;
+            }
+        }
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 28px 30px;
+            width: 90%;
+            max-width: 520px;
+            box-shadow: var(--shadow-xl);
+            animation: slideUp 0.3s ease;
+            position: relative;
+        }
+        .modal.closing {
+            animation: slideDown 0.2s ease forwards;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        @keyframes slideDown {
+            from {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+        }
+        .modal h3 {
+            font-size: 1.2rem;
+            margin-bottom: 16px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal .close-btn {
+            position: absolute;
+            top: 16px;
+            right: 18px;
+            background: none;
+            border: none;
+            color: var(--text3);
+            cursor: pointer;
+            font-size: 1.4rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all var(--transition);
+            z-index: 5;
+        }
+        .modal .close-btn:hover {
+            color: #fff;
+            background: var(--surface3);
+        }
+        .log-list {
+            max-height: 350px;
+            overflow-y: auto;
+            background: var(--surface2);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            line-height: 1.8;
+            color: var(--text2);
+            border: 1px solid var(--border);
+        }
+        .log-list::-webkit-scrollbar {
+            width: 5px;
+        }
+        .log-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .log-list::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 10px;
+        }
+        .log-entry {
+            padding: 6px 10px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            background: rgba(224, 85, 106, 0.06);
+            border-left: 3px solid var(--danger);
+            transition: background var(--transition);
+        }
+        .log-entry:hover {
+            background: rgba(224, 85, 106, 0.12);
+        }
+        .log-entry .time {
+            color: var(--warning);
+            font-weight: 600;
+        }
+        .log-empty {
+            text-align: center;
+            color: var(--text3);
+            padding: 30px;
+            font-style: italic;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+            justify-content: flex-end;
+        }
+        .modal-actions .btn {
+            width: auto;
+            padding: 10px 20px;
+        }
+
+        /* ============ Toast 通知 ============ */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .toast {
+            background: var(--surface3);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            box-shadow: var(--shadow-lg);
+            animation: toastIn 0.4s ease, toastOut 0.35s ease 2.2s forwards;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            max-width: 400px;
+        }
+        .toast.warning {
+            border-left: 4px solid var(--warning);
+        }
+        .toast.danger {
+            border-left: 4px solid var(--danger);
+            animation: toastIn 0.4s ease, toastOut 0.35s ease 3s forwards;
+        }
+        .toast.success {
+            border-left: 4px solid var(--success);
+        }
+        @keyframes toastIn {
+            from {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes toastOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+        }
+
+        /* ============ 响应式 ============ */
+        @media (max-width: 768px) {
+            #app-container.editor-mode {
+                width: 100%;
+                padding: 10px;
+            }
+            .card {
+                padding: 24px 18px;
+                border-radius: var(--radius-lg);
+            }
+            .editor-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .btn-group {
+                flex-direction: column;
+                gap: 8px;
+            }
+            .btn-group .btn {
+                width: 100%;
+                text-align: center;
+            }
+            #editor {
+                min-height: 300px;
+                max-height: 50vh;
+                padding: 16px;
+                font-size: 0.9rem;
+            }
+            .modal {
+                width: 95%;
+                padding: 20px 16px;
+            }
+            .log-list {
+                max-height: 250px;
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 粒子背景 -->
+    <div id="particles-container"></div>
+
+    <!-- Toast通知容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- 主应用容器 -->
+    <div id="app-container">
+        <!-- 登录卡片（动态渲染） -->
+        <div class="card" id="loginCard">
+            <div class="login-icon">🔐</div>
+            <div class="login-title">协作编辑器</div>
+            <div class="login-subtitle">多人联网在线编辑 · 实时同步</div>
+            <div class="input-group">
+                <input type="password" id="passwordInput" placeholder="请输入访问密码" autocomplete="off" maxlength="64">
+                <button class="toggle-password" id="togglePasswordBtn" title="显示/隐藏密码">👁️</button>
+            </div>
+            <div class="error-msg" id="errorMsg"></div>
+            <button class="btn btn-primary" id="loginBtn">进 入</button>
+            <div style="text-align:center;margin-top:14px;font-size:0.78rem;color:var(--text3);">
+                初始密码：<code style="background:var(--surface3);padding:3px 8px;border-radius:4px;font-family:var(--font-mono);">123456</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- 日志模态窗口（全局） -->
+    <div class="modal-overlay" id="logModalOverlay" style="display:none;">
+        <div class="modal" id="logModal">
+            <button class="close-btn" id="closeLogModal">✕</button>
+            <h3>📋 错误登录日志</h3>
+            <div class="log-list" id="logList">
+                <div class="log-empty">暂无错误记录 🎉</div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-danger" id="clearLogBtn" style="font-size:0.8rem;">🗑️ 清空日志</button>
+                <button class="btn btn-secondary" id="closeLogBtn2" style="font-size:0.8rem;">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认对话框 -->
+    <div class="modal-overlay" id="confirmModalOverlay" style="display:none;">
+        <div class="modal" id="confirmModal" style="max-width:420px;">
+            <h3 id="confirmTitle">⚠️ 确认操作</h3>
+            <p id="confirmMsg" style="color:var(--text2);margin-bottom:16px;line-height:1.6;"></p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="confirmCancelBtn">取消</button>
+                <button class="btn btn-danger" id="confirmOkBtn">确认执行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 修改密码模态窗口 -->
+    <div class="modal-overlay" id="changePwdModalOverlay" style="display:none;">
+        <div class="modal" id="changePwdModal" style="max-width:440px;">
+            <button class="close-btn" id="closeChangePwdModal">✕</button>
+            <h3>🔑 修改访问密码</h3>
+            <div class="input-group" style="margin-top:12px;">
+                <input type="password" id="oldPasswordInput" placeholder="当前密码" autocomplete="off" maxlength="64">
+            </div>
+            <div class="input-group">
+                <input type="password" id="newPasswordInput" placeholder="新密码（至少4位）" autocomplete="off" maxlength="64">
+            </div>
+            <div class="input-group">
+                <input type="password" id="confirmNewPasswordInput" placeholder="确认新密码" autocomplete="off" maxlength="64">
+            </div>
+            <div class="error-msg" id="changePwdError" style="margin-top:4px;"></div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" id="saveNewPasswordBtn">💾 保存新密码</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ==================== 常量 ====================
+            const STORAGE_KEYS = {
+                CONTENT: 'shared_editor_content',
+                PASSWORD: 'shared_editor_password',
+                ERROR_LOG: 'shared_editor_error_log',
+                ERROR_COUNT: 'shared_editor_error_count',
+                USER_ACTIVE: 'shared_editor_user_active',
+                LAST_HEARTBEAT: 'shared_editor_last_heartbeat',
+            };
+
+            const BROADCAST_CHANNEL_NAME = 'shared-editor-collab-v2';
+            const INITIAL_PASSWORD = '123456';
+            const MAX_ERROR_COUNT = 10;
+            const HEARTBEAT_INTERVAL = 4000;
+            const USER_TIMEOUT = 8000;
+            const SAVE_DEBOUNCE = 600;
+            const BROADCAST_DEBOUNCE = 300;
+
+            // ==================== DOM引用缓存 ====================
+            let appContainer, loginCard, editorCard, passwordInput, errorMsg, loginBtn, togglePasswordBtn;
+            let editorArea, saveIndicator;
+            let logModalOverlay, logList, closeLogModal, closeLogBtn2, clearLogBtn;
+            let confirmModalOverlay, confirmTitle, confirmMsg, confirmCancelBtn, confirmOkBtn;
+            let changePwdModalOverlay, oldPasswordInput, newPasswordInput, confirmNewPasswordInput;
+            let changePwdError, saveNewPasswordBtn, closeChangePwdModal;
+            let toastContainer;
+            let confirmCallback = null;
+
+            // ==================== 状态 ====================
+            let isLoggedIn = false;
+            let currentPassword = INITIAL_PASSWORD;
+            let errorCount = 0;
+            let errorLog = [];
+            let isRemoteUpdate = false;
+            let saveTimeout = null;
+            let broadcastTimeout = null;
+            let heartbeatIntervalId = null;
+            let userActiveCheckIntervalId = null;
+            let broadcastChannel = null;
+            let otherUsersActive = false;
+            let alertAudioContext = null;
+            let myUserId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
+
+            // ==================== 初始化 ====================
+            function init() {
+                cacheDOMElements();
+                loadFromStorage();
+                initBroadcastChannel();
+                setupEventListeners();
+                createParticles();
+                // 检查是否有其他用户活跃
+                checkOtherUsers();
+                startUserActiveMonitoring();
+                console.log('🔐 协作编辑器已初始化 | 我的ID:', myUserId);
+            }
+
+            function cacheDOMElements() {
+                appContainer = document.getElementById('app-container');
+                loginCard = document.getElementById('loginCard');
+                passwordInput = document.getElementById('passwordInput');
+                errorMsg = document.getElementById('errorMsg');
+                loginBtn = document.getElementById('loginBtn');
+                togglePasswordBtn = document.getElementById('togglePasswordBtn');
+                logModalOverlay = document.getElementById('logModalOverlay');
+                logList = document.getElementById('logList');
+                closeLogModal = document.getElementById('closeLogModal');
+                closeLogBtn2 = document.getElementById('closeLogBtn2');
+                clearLogBtn = document.getElementById('clearLogBtn');
+                confirmModalOverlay = document.getElementById('confirmModalOverlay');
+                confirmTitle = document.getElementById('confirmTitle');
+                confirmMsg = document.getElementById('confirmMsg');
+                confirmCancelBtn = document.getElementById('confirmCancelBtn');
+                confirmOkBtn = document.getElementById('confirmOkBtn');
+                changePwdModalOverlay = document.getElementById('changePwdModalOverlay');
+                oldPasswordInput = document.getElementById('oldPasswordInput');
+                newPasswordInput = document.getElementById('newPasswordInput');
+                confirmNewPasswordInput = document.getElementById('confirmNewPasswordInput');
+                changePwdError = document.getElementById('changePwdError');
+                saveNewPasswordBtn = document.getElementById('saveNewPasswordBtn');
+                closeChangePwdModal = document.getElementById('closeChangePwdModal');
+                toastContainer = document.getElementById('toastContainer');
+            }
+
+            function loadFromStorage() {
+                try {
+                    const savedPwd = localStorage.getItem(STORAGE_KEYS.PASSWORD);
+                    if (savedPwd && savedPwd.length >= 1) {
+                        currentPassword = savedPwd;
+                    } else {
+                        currentPassword = INITIAL_PASSWORD;
+                        localStorage.setItem(STORAGE_KEYS.PASSWORD, INITIAL_PASSWORD);
+                    }
+                    const savedCount = localStorage.getItem(STORAGE_KEYS.ERROR_COUNT);
+                    errorCount = savedCount ? parseInt(savedCount, 10) : 0;
+                    if (isNaN(errorCount) || errorCount < 0) errorCount = 0;
+                    const savedLog = localStorage.getItem(STORAGE_KEYS.ERROR_LOG);
+                    errorLog = savedLog ? JSON.parse(savedLog) : [];
+                    if (!Array.isArray(errorLog)) errorLog = [];
+                    // 清理超过1000条的旧日志
+                    if (errorLog.length > 1000) {
+                        errorLog = errorLog.slice(-500);
+                        saveErrorLog();
+                    }
+                    // 确保内容存储存在
+                    if (!localStorage.getItem(STORAGE_KEYS.CONTENT)) {
+                        localStorage.setItem(STORAGE_KEYS.CONTENT, '');
+                    }
+                } catch (e) {
+                    console.error('加载存储数据失败:', e);
+                    currentPassword = INITIAL_PASSWORD;
+                    errorCount = 0;
+                    errorLog = [];
+                }
+            }
+
+            function initBroadcastChannel() {
+                try {
+                    if ('BroadcastChannel' in window) {
+                        broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+                        broadcastChannel.onmessage = handleBroadcastMessage;
+                        console.log('📡 BroadcastChannel 已连接');
+                    } else {
+                        console.warn('⚠️ BroadcastChannel 不支持，多人协作功能受限');
+                    }
+                } catch (e) {
+                    console.error('初始化BroadcastChannel失败:', e);
+                }
+                // 同时监听storage事件作为fallback
+                window.addEventListener('storage', handleStorageEvent);
+            }
+
+            function setupEventListeners() {
+                // 登录
+                loginBtn.addEventListener('click', handleLogin);
+                passwordInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') handleLogin();
+                });
+                togglePasswordBtn.addEventListener('click', togglePasswordVisibility);
+
+                // 日志模态窗口
+                closeLogModal.addEventListener('click', closeLogModalFn);
+                closeLogBtn2.addEventListener('click', closeLogModalFn);
+                clearLogBtn.addEventListener('click', handleClearLog);
+                logModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === logModalOverlay) closeLogModalFn();
+                });
+
+                // 确认对话框
+                confirmCancelBtn.addEventListener('click', closeConfirmModal);
+                confirmOkBtn.addEventListener('click', handleConfirmOk);
+                confirmModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === confirmModalOverlay) closeConfirmModal();
+                });
+
+                // 修改密码
+                closeChangePwdModal.addEventListener('click', closeChangePwdModalFn);
+                saveNewPasswordBtn.addEventListener('click', handleSaveNewPassword);
+                changePwdModalOverlay.addEventListener('click', (e) => {
+                    if (e.target === changePwdModalOverlay) closeChangePwdModalFn();
+                });
+
+                // 键盘快捷键
+                document.addEventListener('keydown', handleGlobalKeydown);
+            }
+
+            // ==================== 登录逻辑 ====================
+            function handleLogin() {
+                const enteredPassword = passwordInput.value.trim();
+                if (!enteredPassword) {
+                    showError('请输入密码');
+                    shakeElement(passwordInput);
+                    return;
+                }
+                if (enteredPassword === currentPassword) {
+                    // 登录成功
+                    errorCount = 0;
+                    localStorage.setItem(STORAGE_KEYS.ERROR_COUNT, '0');
+                    showError('');
+                    passwordInput.classList.remove('error-shake');
+                    loginSuccess();
+                } else {
+                    // 登录失败
+                    errorCount++;
+                    localStorage.setItem(STORAGE_KEYS.ERROR_COUNT, errorCount.toString());
+                    recordErrorLog(enteredPassword);
+                    showError(`密码错误 ❌ 连续错误次数: ${errorCount}/${MAX_ERROR_COUNT}`);
+                    shakeElement(passwordInput);
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                    // 广播密码错误事件
+                    broadcastMessage({ type: 'password-error', timestamp: Date.now(), errorCount: errorCount });
+                    // 播放本地警报（如果其他用户活跃也会通过广播触发）
+                    if (otherUsersActive || errorCount >= 5) {
+                        playAlertSound('warning');
+                    }
+                    // 检查是否超过最大错误次数
+                    if (errorCount >= MAX_ERROR_COUNT) {
+                        triggerAutoFormatAndDelete();
+                    }
+                }
+            }
+
+            function loginSuccess() {
+                isLoggedIn = true;
+                errorCount = 0;
+                localStorage.setItem(STORAGE_KEYS.ERROR_COUNT, '0');
+                broadcastMessage({ type: 'user-joined', userId: myUserId, timestamp: Date.now() });
+                // 标记用户活跃
+                updateUserActive();
+                startHeartbeat();
+                renderEditorUI();
+                showToast('登录成功！欢迎使用协作编辑器 ✨', 'success');
+                console.log('✅ 登录成功 | 在线协作已激活');
+            }
+
+            function togglePasswordVisibility() {
+                if (passwordInput.type === 'password') {
+                    passwordInput.type = 'text';
+                    togglePasswordBtn.textContent = '🙈';
+                } else {
+                    passwordInput.type = 'password';
+                    togglePasswordBtn.textContent = '👁️';
+                }
+            }
+
+            function showError(msg) {
+                if (errorMsg) errorMsg.textContent = msg;
+            }
+
+            function shakeElement(el) {
+                el.classList.remove('error-shake');
+                void el.offsetWidth;
+                el.classList.add('error-shake');
+            }
+
+            // ==================== 错误日志 ====================
+            function recordErrorLog(attemptedPassword) {
+                const now = new Date();
+                const entry = {
+                    id: Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                    timestamp: now.toISOString(),
+                    timeFormatted: formatDateTime(now),
+                    attemptedLength: attemptedPassword.length,
+                    errorCountAtTime: errorCount,
+                    userAgent: navigator.userAgent.substring(0, 80),
+                };
+                errorLog.push(entry);
+                saveErrorLog();
+            }
+
+            function saveErrorLog() {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.ERROR_LOG, JSON.stringify(errorLog));
+                } catch (e) {
+                    console.error('保存日志失败:', e);
+                }
+            }
+
+            function formatDateTime(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                const h = String(date.getHours()).padStart(2, '0');
+                const min = String(date.getMinutes()).padStart(2, '0');
+                const s = String(date.getSeconds()).padStart(2, '0');
+                return `${y}-${m}-${d} ${h}:${min}:${s}`;
+            }
+
+            function renderLogList() {
+                if (!logList) return;
+                if (errorLog.length === 0) {
+                    logList.innerHTML = '<div class="log-empty">暂无错误记录 🎉</div>';
+                    return;
+                }
+                const recentLogs = errorLog.slice().reverse().slice(0, 100);
+                logList.innerHTML = recentLogs.map(entry => `
+                    <div class="log-entry">
+                        <span class="time">🕐 ${entry.timeFormatted}</span><br>
+                        尝试密码长度: <strong>${entry.attemptedLength}</strong> 位字符 &nbsp;|&nbsp;
+                        当时连续错误次数: <strong>${entry.errorCountAtTime}</strong>
+                    </div>
+                `).join('');
+            }
+
+            function openLogModal() {
+                renderLogList();
+                logModalOverlay.style.display = 'flex';
+                logModalOverlay.classList.remove('closing');
+                const modal = document.getElementById('logModal');
+                if (modal) modal.classList.remove('closing');
+            }
+
+            function closeLogModalFn() {
+                const modal = document.getElementById('logModal');
+                if (modal) modal.classList.add('closing');
+                logModalOverlay.classList.add('closing');
+                setTimeout(() => {
+                    logModalOverlay.style.display = 'none';
+                    logModalOverlay.classList.remove('closing');
+                    if (modal) modal.classList.remove('closing');
+                }, 200);
+            }
+
+            function handleClearLog() {
+                showConfirm('清空日志', '确定要清空所有错误登录日志吗？此操作不可撤销。', () => {
+                    errorLog = [];
+                    saveErrorLog();
+                    renderLogList();
+                    showToast('日志已清空 ✅', 'success');
+                    closeLogModalFn();
+                });
+            }
+
+            // ==================== 确认对话框 ====================
+            function showConfirm(title, message, callback) {
+                confirmTitle.textContent = title || '⚠️ 确认操作';
+                confirmMsg.textContent = message || '确定要执行此操作吗？';
+                confirmCallback = callback;
+                confirmModalOverlay.style.display = 'flex';
+                confirmModalOverlay.classList.remove('closing');
+                const modal = document.getElementById('confirmModal');
+                if (modal) modal.classList.remove('closing');
+                confirmOkBtn.focus();
+            }
+
+            function closeConfirmModal() {
+                const modal = document.getElementById('confirmModal');
+                if (modal) modal.classList.add('closing');
+                confirmModalOverlay.classList.add('closing');
+                setTimeout(() => {
+                    confirmModalOverlay.style.display = 'none';
+                    confirmModalOverlay.classList.remove('closing');
+                    if (modal) modal.classList.remove('closing');
+                    confirmCallback = null;
+                }, 200);
+            }
+
+            function handleConfirmOk() {
+                if (confirmCallback && typeof confirmCallback === 'function') {
+                    try {
+                        confirmCallback();
+                    } catch (e) {
+                        console.error('确认回调执行失败:', e);
+                    }
+                }
+                confirmCallback = null;
+                closeConfirmModal();
+            }
+
+            // ==================== 修改密码 ====================
+            function openChangePasswordModal() {
+                oldPasswordInput.value = '';
+                newPasswordInput.value = '';
+                confirmNewPasswordInput.value = '';
+                changePwdError.textContent = '';
+                changePwdModalOverlay.style.display = 'flex';
+                changePwdModalOverlay.classList.remove('closing');
+                const modal = document.getElementById('changePwdModal');
+                if (modal) modal.classList.remove('closing');
+                setTimeout(() => oldPasswordInput.focus(), 150);
+            }
+
+            function closeChangePwdModalFn() {
+                const modal = document.getElementById('changePwdModal');
+                if (modal) modal.classList.add('closing');
+                changePwdModalOverlay.classList.add('closing');
+                setTimeout(() => {
+                    changePwdModalOverlay.style.display = 'none';
+                    changePwdModalOverlay.classList.remove('closing');
+                    if (modal) modal.classList.remove('closing');
+                }, 200);
+            }
+
+            function handleSaveNewPassword() {
+                const oldPwd = oldPasswordInput.value.trim();
+                const newPwd = newPasswordInput.value.trim();
+                const confirmPwd = confirmNewPasswordInput.value.trim();
+                changePwdError.textContent = '';
+                if (!oldPwd) {
+                    changePwdError.textContent = '请输入当前密码';
+                    shakeElement(oldPasswordInput);
+                    return;
+                }
+                if (oldPwd !== currentPassword) {
+                    changePwdError.textContent = '当前密码不正确';
+                    shakeElement(oldPasswordInput);
+                    return;
+                }
+                if (!newPwd || newPwd.length < 4) {
+                    changePwdError.textContent = '新密码至少需要4位字符';
+                    shakeElement(newPasswordInput);
+                    return;
+                }
+                if (newPwd !== confirmPwd) {
+                    changePwdError.textContent = '两次输入的新密码不一致';
+                    shakeElement(confirmNewPasswordInput);
+                    return;
+                }
+                if (newPwd === currentPassword) {
+                    changePwdError.textContent = '新密码不能与当前密码相同';
+                    shakeElement(newPasswordInput);
+                    return;
+                }
+                // 保存新密码
+                currentPassword = newPwd;
+                localStorage.setItem(STORAGE_KEYS.PASSWORD, newPwd);
+                broadcastMessage({ type: 'password-changed', timestamp: Date.now() });
+                closeChangePwdModalFn();
+                showToast('密码修改成功！🔐 新密码已生效', 'success');
+                console.log('🔑 密码已更新');
+            }
+
+            // ==================== 编辑器UI ====================
+            function renderEditorUI() {
+                appContainer.classList.add('editor-mode');
+                const savedContent = localStorage.getItem(STORAGE_KEYS.CONTENT) || '';
+                loginCard.innerHTML = `
+                    <div class="editor-header">
+                        <div class="status-badge" id="statusBadge">
+                            <span class="status-dot" id="statusDot"></span>
+                            <span id="statusText">在线</span>
+                            <span style="color:var(--text3);">·</span>
+                            <span>协作人数: <span class="online-count" id="onlineCount">1</span></span>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-warning" id="formatBtn" title="清除编辑器中的格式，保留文本内容">✨ 一键格式化</button>
+                            <button class="btn btn-danger" id="deleteAllBtn" title="删除编辑器内所有内容和日志">🗑️ 删除所有信息</button>
+                            <button class="btn btn-secondary" id="logBtn" title="查看密码输入错误日志">📋 日志</button>
+                            <button class="btn btn-secondary" id="changePwdBtn" title="修改访问密码">🔑 改密码</button>
+                            <button class="btn btn-secondary" id="logoutBtn" title="退出登录">🚪 退出</button>
+                        </div>
+                    </div>
+                    <div class="editor-wrapper" id="editorWrapper">
+                        <div id="editor" contenteditable="true" spellcheck="false">${escapeHTML(savedContent)}</div>
+                        <div class="save-indicator fading" id="saveIndicator">💾 已保存</div>
+                    </div>
+                `;
+                loginCard.id = 'editorCard';
+                editorCard = document.getElementById('editorCard');
+                editorArea = document.getElementById('editor');
+                saveIndicator = document.getElementById('saveIndicator');
+                // 重新绑定编辑器事件
+                bindEditorEvents();
+                // 更新在线状态
+                updateOnlineStatus();
+                // 如果编辑器为空，设置placeholder效果
+                if (!editorArea.textContent.trim()) {
+                    editorArea.innerHTML = '';
+                }
+                // 滚动到底部
+                setTimeout(() => {
+                    if (editorArea) editorArea.focus();
+                }, 200);
+            }
+
+            function bindEditorEvents() {
+                if (!editorArea) return;
+                // 内容变化 - 自动保存
+                editorArea.addEventListener('input', () => {
+                    if (isRemoteUpdate) return;
+                    scheduleSave();
+                    scheduleBroadcast();
+                });
+                // 粘贴时清除富文本格式
+                editorArea.addEventListener('paste', (e) => {
+                    e.preventDefault();
+                    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+                    const selection = window.getSelection();
+                    if (selection.rangeCount > 0) {
+                        const range = selection.getRangeAt(0);
+                        range.deleteContents();
+                        range.insertNode(document.createTextNode(text));
+                        range.collapse(false);
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                    }
+                    scheduleSave();
+                    scheduleBroadcast();
+                });
+                // 按钮事件
+                const formatBtn = document.getElementById('formatBtn');
+                const deleteAllBtn = document.getElementById('deleteAllBtn');
+                const logBtn = document.getElementById('logBtn');
+                const changePwdBtn = document.getElementById('changePwdBtn');
+                const logoutBtn = document.getElementById('logoutBtn');
+                if (formatBtn) formatBtn.addEventListener('click', handleFormat);
+                if (deleteAllBtn) deleteAllBtn.addEventListener('click', handleDeleteAll);
+                if (logBtn) logBtn.addEventListener('click', openLogModal);
+                if (changePwdBtn) changePwdBtn.addEventListener('click', openChangePasswordModal);
+                if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+            }
+
+            function scheduleSave() {
+                if (saveTimeout) clearTimeout(saveTimeout);
+                saveTimeout = setTimeout(() => {
+                    saveContent();
+                }, SAVE_DEBOUNCE);
+            }
+
+            function scheduleBroadcast() {
+                if (broadcastTimeout) clearTimeout(broadcastTimeout);
+                broadcastTimeout = setTimeout(() => {
+                    const content = editorArea ? editorArea.innerHTML : '';
+                    broadcastMessage({
+                        type: 'content-update',
+                        content: content,
+                        userId: myUserId,
+                        timestamp: Date.now(),
+                    });
+                }, BROADCAST_DEBOUNCE);
+            }
+
+            function saveContent() {
+                if (!editorArea) return;
+                const content = editorArea.innerHTML;
+                localStorage.setItem(STORAGE_KEYS.CONTENT, content);
+                // 显示保存指示器
+                if (saveIndicator) {
+                    saveIndicator.classList.remove('fading');
+                    saveIndicator.textContent = '💾 已保存';
+                    setTimeout(() => {
+                        saveIndicator.classList.add('fading');
+                    }, 1200);
+                }
+            }
+
+            function forceSaveNow() {
+                if (saveTimeout) clearTimeout(saveTimeout);
+                if (broadcastTimeout) clearTimeout(broadcastTimeout);
+                saveContent();
+                if (editorArea) {
+                    broadcastMessage({
+                        type: 'content-update',
+                        content: editorArea.innerHTML,
+                        userId: myUserId,
+                        timestamp: Date.now(),
+                    });
+                }
+            }
+
+            function handleFormat() {
+                showConfirm('格式化编辑器', '将清除编辑器中所有富文本格式，保留纯文本内容。确定要继续吗？', () => {
+                    if (!editorArea) return;
+                    const plainText = editorArea.innerText || editorArea.textContent || '';
+                    editorArea.innerHTML = escapeHTML(plainText);
+                    forceSaveNow();
+                    showToast('格式化完成 ✨ 已清除所有格式', 'success');
+                    broadcastMessage({ type: 'format-triggered', userId: myUserId, timestamp: Date.now() });
+                });
+            }
+
+            function handleDeleteAll() {
+                showConfirm('删除所有信息', '⚠️ 这将清空编辑器中的所有内容、所有错误日志。此操作不可撤销！确定要继续吗？', () => {
+                    if (editorArea) {
+                        editorArea.innerHTML = '';
+                    }
+                    errorLog = [];
+                    saveErrorLog();
+                    saveContent();
+                    forceSaveNow();
+                    showToast('所有信息已删除 🗑️', 'danger');
+                    broadcastMessage({ type: 'delete-all-triggered', userId: myUserId, timestamp: Date.now() });
+                    if (logModalOverlay.style.display === 'flex') {
+                        renderLogList();
+                    }
+                });
+            }
+
+            function handleLogout() {
+                showConfirm('退出登录', '确定要退出登录吗？未保存的内容将会自动保存。', () => {
+                    forceSaveNow();
+                    stopHeartbeat();
+                    broadcastMessage({ type: 'user-left', userId: myUserId, timestamp: Date.now() });
+                    isLoggedIn = false;
+                    resetToLoginUI();
+                    showToast('已退出登录 👋', 'success');
+                });
+            }
+
+            function resetToLoginUI() {
+                appContainer.classList.remove('editor-mode');
+                editorCard = null;
+                editorArea = null;
+                saveIndicator = null;
+                if (saveTimeout) clearTimeout(saveTimeout);
+                if (broadcastTimeout) clearTimeout(broadcastTimeout);
+                loginCard.innerHTML = `
+                    <div class="login-icon">🔐</div>
+                    <div class="login-title">协作编辑器</div>
+                    <div class="login-subtitle">多人联网在线编辑 · 实时同步</div>
+                    <div class="input-group">
+                        <input type="password" id="passwordInput" placeholder="请输入访问密码" autocomplete="off" maxlength="64">
+                        <button class="toggle-password" id="togglePasswordBtn" title="显示/隐藏密码">👁️</button>
+                    </div>
+                    <div class="error-msg" id="errorMsg"></div>
+                    <button class="btn btn-primary" id="loginBtn">进 入</button>
+                    <div style="text-align:center;margin-top:14px;font-size:0.78rem;color:var(--text3);">
+                        初始密码：<code style="background:var(--surface3);padding:3px 8px;border-radius:4px;font-family:var(--font-mono);">123456</code>
+                    </div>
+                `;
+                loginCard.id = 'loginCard';
+                // 重新缓存DOM并绑定事件
+                passwordInput = document.getElementById('passwordInput');
+                errorMsg = document.getElementById('errorMsg');
+                loginBtn = document.getElementById('loginBtn');
+                togglePasswordBtn = document.getElementById('togglePasswordBtn');
+                if (loginBtn) loginBtn.addEventListener('click', handleLogin);
+                if (passwordInput) passwordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter')
+                        handleLogin(); });
+                if (togglePasswordBtn) togglePasswordBtn.addEventListener('click', togglePasswordVisibility);
+                passwordInput.value = '';
+                showError('');
+                updateOnlineStatus();
+            }
+
+            // ==================== 自动格式化并删除（触发条件：连续错误>10） ====================
+            function triggerAutoFormatAndDelete() {
+                console.error('🚨 连续密码错误超过10次！触发自动格式化并删除所有内容...');
+                // 清空编辑器内容
+                localStorage.setItem(STORAGE_KEYS.CONTENT, '');
+                // 清空日志
+                errorLog = [];
+                saveErrorLog();
+                // 重置错误计数
+                errorCount = 0;
+                localStorage.setItem(STORAGE_KEYS.ERROR_COUNT, '0');
+                // 如果当前已登录，更新编辑器
+                if (isLoggedIn && editorArea) {
+                    editorArea.innerHTML = '';
+                    forceSaveNow();
+                    showToast('⚠️ 检测到连续10次密码错误！已自动格式化并删除所有内容', 'danger');
+                }
+                // 广播格式化事件
+                broadcastMessage({
+                    type: 'auto-format-delete',
+                    userId: 'system',
+                    timestamp: Date.now(),
+                    reason: '连续密码错误超过10次',
+                });
+                // 播放严重警报
+                playAlertSound('critical');
+                // 更新日志显示
+                if (logModalOverlay.style.display === 'flex') {
+                    renderLogList();
+                }
+            }
+
+            // ==================== BroadcastChannel消息处理 ====================
+            function broadcastMessage(msg) {
+                if (broadcastChannel && isLoggedIn) {
+                    try {
+                        broadcastChannel.postMessage({ ...msg, senderId: myUserId });
+                    } catch (e) {
+                        console.error('广播消息失败:', e);
+                    }
+                }
+                // 同时通过storage事件广播（fallback）
+                try {
+                    const key = '__broadcast_fallback__';
+                    localStorage.setItem(key, JSON.stringify({
+                        ...msg,
+                        senderId: myUserId,
+                        _ts: Date.now(),
+                    }));
+                    // 立即清除以避免污染storage
+                    setTimeout(() => {
+                        try { localStorage.removeItem(key); } catch (e) {}
+                    }, 100);
+                } catch (e) {}
+            }
+
+            function handleBroadcastMessage(event) {
+                const msg = event.data;
+                if (!msg || msg.senderId === myUserId) return; // 忽略自己的消息
+                processIncomingMessage(msg);
+            }
+
+            function handleStorageEvent(event) {
+                if (event.key === '__broadcast_fallback__' && event.newValue) {
+                    try {
+                        const msg = JSON.parse(event.newValue);
+                        if (msg && msg.senderId !== myUserId) {
+                            processIncomingMessage(msg);
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            function processIncomingMessage(msg) {
+                switch (msg.type) {
+                    case 'content-update':
+                        if (isLoggedIn && editorArea && document.activeElement !== editorArea) {
+                            isRemoteUpdate = true;
+                            const currentContent = editorArea.innerHTML;
+                            if (currentContent !== msg.content) {
+                                editorArea.innerHTML = msg.content;
+                                // 显示远程更新提示
+                                showRemoteUpdateHint();
+                            }
+                            isRemoteUpdate = false;
+                        }
+                        break;
+                    case 'password-error':
+                        if (isLoggedIn) {
+                            // 有其他人在尝试登录但密码错误，播放警报
+                            playAlertSound('warning');
+                            showToast('⚠️ 有人输入了错误的密码！', 'warning');
+                        }
+                        break;
+                    case 'user-joined':
+                        if (isLoggedIn) {
+                            updateOnlineStatus();
+                            showToast('👤 有新用户加入协作', 'success');
+                        }
+                        break;
+                    case 'user-left':
+                        if (isLoggedIn) {
+                            updateOnlineStatus();
+                        }
+                        break;
+                    case 'format-triggered':
+                        if (isLoggedIn && editorArea) {
+                            isRemoteUpdate = true;
+                            const plainText = editorArea.innerText || editorArea.textContent || '';
+                            editorArea.innerHTML = escapeHTML(plainText);
+                            isRemoteUpdate = false;
+                            saveContent();
+                            showToast('✨ 其他用户执行了格式化', 'warning');
+                        }
+                        break;
+                    case 'delete-all-triggered':
+                        if (isLoggedIn && editorArea) {
+                            isRemoteUpdate = true;
+                            editorArea.innerHTML = '';
+                            errorLog = [];
+                            saveErrorLog();
+                            isRemoteUpdate = false;
+                            saveContent();
+                            showToast('🗑️ 其他用户删除了所有信息', 'danger');
+                            if (logModalOverlay.style.display === 'flex') renderLogList();
+                        }
+                        break;
+                    case 'auto-format-delete':
+                        if (isLoggedIn && editorArea) {
+                            isRemoteUpdate = true;
+                            editorArea.innerHTML = '';
+                            errorLog = [];
+                            saveErrorLog();
+                            errorCount = 0;
+                            localStorage.setItem(STORAGE_KEYS.ERROR_COUNT, '0');
+                            isRemoteUpdate = false;
+                            saveContent();
+                            playAlertSound('critical');
+                            showToast('🚨 系统自动格式化！连续密码错误超过10次', 'danger');
+                            if (logModalOverlay.style.display === 'flex') renderLogList();
+                        }
+                        break;
+                    case 'password-changed':
+                        // 重新加载密码
+                        const savedPwd = localStorage.getItem(STORAGE_KEYS.PASSWORD);
+                        if (savedPwd) currentPassword = savedPwd;
+                        if (isLoggedIn) {
+                            showToast('🔑 访问密码已被修改', 'warning');
+                        }
+                        break;
+                    case 'heartbeat':
+                        // 收到其他用户的心跳
+                        otherUsersActive = true;
+                        updateOnlineStatus();
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            function showRemoteUpdateHint() {
+                if (!editorArea) return;
+                const wrapper = document.getElementById('editorWrapper');
+                if (!wrapper) return;
+                // 移除旧提示
+                const oldHint = wrapper.querySelector('.remote-cursor-hint');
+                if (oldHint) oldHint.remove();
+                const hint = document.createElement('div');
+                hint.className = 'remote-cursor-hint';
+                hint.textContent = '↻ 内容已同步';
+                wrapper.appendChild(hint);
+                setTimeout(() => {
+                    if (hint.parentNode) hint.remove();
+                }, 2000);
+            }
+
+            // ==================== 用户活跃检测 ====================
+            function updateUserActive() {
+                localStorage.setItem(STORAGE_KEYS.USER_ACTIVE, JSON.stringify({
+                    userId: myUserId,
+                    timestamp: Date.now(),
+                }));
+                localStorage.setItem(STORAGE_KEYS.LAST_HEARTBEAT, Date.now().toString());
+            }
+
+            function startHeartbeat() {
+                stopHeartbeat();
+                updateUserActive();
+                heartbeatIntervalId = setInterval(() => {
+                    updateUserActive();
+                    broadcastMessage({ type: 'heartbeat', userId: myUserId, timestamp: Date.now() });
+                }, HEARTBEAT_INTERVAL);
+            }
+
+            function stopHeartbeat() {
+                if (heartbeatIntervalId) {
+                    clearInterval(heartbeatIntervalId);
+                    heartbeatIntervalId = null;
+                }
+                // 清除活跃状态
+                localStorage.setItem(STORAGE_KEYS.USER_ACTIVE, JSON.stringify({
+                    userId: myUserId,
+                    timestamp: 0,
+                    active: false,
+                }));
+            }
+
+            function startUserActiveMonitoring() {
+                if (userActiveCheckIntervalId) clearInterval(userActiveCheckIntervalId);
+                userActiveCheckIntervalId = setInterval(() => {
+                    checkOtherUsers();
+                }, USER_TIMEOUT);
+            }
+
+            function checkOtherUsers() {
+                try {
+                    const activeData = localStorage.getItem(STORAGE_KEYS.USER_ACTIVE);
+                    const lastHeartbeat = localStorage.getItem(STORAGE_KEYS.LAST_HEARTBEAT);
+                    if (activeData) {
+                        const data = JSON.parse(activeData);
+                        if (data.userId && data.userId !== myUserId && data.timestamp) {
+                            const elapsed = Date.now() - data.timestamp;
+                            otherUsersActive = elapsed < USER_TIMEOUT;
+                        } else if (data.userId === myUserId) {
+                            // 自己的记录，检查是否有其他来源
+                            if (lastHeartbeat && Date.now() - parseInt(lastHeartbeat, 10) < USER_TIMEOUT) {
+                                // 有心跳但可能来自自己
+                                otherUsersActive = false;
+                            }
+                        }
+                    } else {
+                        otherUsersActive = false;
+                    }
+                    updateOnlineStatus();
+                } catch (e) {
+                    otherUsersActive = false;
+                }
+            }
+
+            function updateOnlineStatus() {
+                const statusDot = document.getElementById('statusDot');
+                const statusText = document.getElementById('statusText');
+                const onlineCount = document.getElementById('onlineCount');
+                const statusBadge = document.getElementById('statusBadge');
+                if (!statusDot || !onlineCount) return;
+                const count = otherUsersActive ? 2 : 1;
+                onlineCount.textContent = count;
+                if (count > 1) {
+                    statusDot.classList.remove('alone');
+                    onlineCount.classList.remove('alone');
+                    if (statusText) statusText.textContent = '协作中';
+                    if (statusBadge) statusBadge.style.borderColor = 'rgba(78,201,158,0.5)';
+                } else {
+                    statusDot.classList.add('alone');
+                    onlineCount.classList.add('alone');
+                    if (statusText) statusText.textContent = '在线（单人）';
+                    if (statusBadge) statusBadge.style.borderColor = '';
+                }
+            }
+
+            // ==================== 警报声音 ====================
+            function playAlertSound(type) {
+                try {
+                    if (!alertAudioContext) {
+                        alertAudioContext = new(window.AudioContext || window.webkitAudioContext)();
+                    }
+                    const ctx = alertAudioContext;
+                    // 确保context处于运行状态
+                    if (ctx.state === 'suspended') ctx.resume();
+
+                    if (type === 'critical') {
+                        // 严重警报 - 持续高频蜂鸣
+                        playTone(ctx, 880, 0.3, 0.7, 'square');
+                        setTimeout(() => playTone(ctx, 660, 0.3, 0.7, 'square'), 350);
+                        setTimeout(() => playTone(ctx, 880, 0.3, 0.7, 'square'), 700);
+                        setTimeout(() => playTone(ctx, 660, 0.5, 0.8, 'square'), 1050);
+                    } else {
+                        // 警告警报 - 短促的蜂鸣
+                        playTone(ctx, 520, 0.2, 0.5, 'sine');
+                        setTimeout(() => playTone(ctx, 420, 0.25, 0.5, 'sine'), 250);
+                    }
+                } catch (e) {
+                    console.error('播放警报声失败:', e);
+                }
+            }
+
+            function playTone(ctx, frequency, duration, volume, waveType) {
+                try {
+                    const oscillator = ctx.createOscillator();
+                    const gainNode = ctx.createGain();
+                    oscillator.type = waveType || 'sine';
+                    oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
+                    gainNode.gain.setValueAtTime(volume || 0.5, ctx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                    oscillator.connect(gainNode);
+                    gainNode.connect(ctx.destination);
+                    oscillator.start(ctx.currentTime);
+                    oscillator.stop(ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            // ==================== Toast通知 ====================
+            function showToast(message, type) {
+                if (!toastContainer) return;
+                const toast = document.createElement('div');
+                toast.className = `toast ${type || ''}`;
+                const icons = { success: '✅', warning: '⚠️', danger: '🚨' };
+                const icon = icons[type] || 'ℹ️';
+                toast.innerHTML = `<span>${icon}</span> ${message}`;
+                toastContainer.appendChild(toast);
+                const duration = type === 'danger' ? 3500 : 2500;
+                setTimeout(() => {
+                    if (toast.parentNode) {
+                        toast.style.animation = 'toastOut 0.35s ease forwards';
+                        setTimeout(() => {
+                            if (toast.parentNode) toast.remove();
+                        }, 400);
+                    }
+                }, duration);
+            }
+
+            // ==================== 粒子背景 ====================
+            function createParticles() {
+                const container = document.getElementById('particles-container');
+                if (!container) return;
+                const colors = ['rgba(91,141,239,0.5)', 'rgba(78,201,158,0.4)', 'rgba(240,168,85,0.4)',
+                    'rgba(200,180,255,0.35)', 'rgba(255,255,255,0.3)'
+                ];
+                const particleCount = 45;
+                for (let i = 0; i < particleCount; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    const size = Math.random() * 5 + 2;
+                    particle.style.width = size + 'px';
+                    particle.style.height = size + 'px';
+                    particle.style.left = Math.random() * 100 + '%';
+                    particle.style.bottom = -(Math.random() * 40 + 5) + 'px';
+                    particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    particle.style.animationDuration = (Math.random() * 18 + 10) + 's';
+                    particle.style.animationDelay = (Math.random() * 15) + 's';
+                    container.appendChild(particle);
+                }
+            }
+
+            // ==================== 全局键盘快捷键 ====================
+            function handleGlobalKeydown(e) {
+                if (!isLoggedIn) return;
+                // Ctrl+S 或 Cmd+S 保存
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                    e.preventDefault();
+                    forceSaveNow();
+                    showToast('内容已保存 💾', 'success');
+                }
+                // Escape 关闭模态窗口
+                if (e.key === 'Escape') {
+                    if (logModalOverlay.style.display === 'flex') closeLogModalFn();
+                    if (confirmModalOverlay.style.display === 'flex') closeConfirmModal();
+                    if (changePwdModalOverlay.style.display === 'flex') closeChangePwdModalFn();
+                }
+            }
+
+            // ==================== 工具函数 ====================
+            function escapeHTML(str) {
+                if (!str) return '';
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            // ==================== 页面卸载处理 ====================
+            window.addEventListener('beforeunload', () => {
+                if (isLoggedIn) {
+                    forceSaveNow();
+                    broadcastMessage({ type: 'user-left', userId: myUserId, timestamp: Date.now() });
+                    stopHeartbeat();
+                }
+            });
+
+            // 页面隐藏时保存
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && isLoggedIn) {
+                    forceSaveNow();
+                }
+                if (!document.hidden && isLoggedIn) {
+                    updateUserActive();
+                    updateOnlineStatus();
+                }
+            });
+
+            // ==================== 启动 ====================
+            init();
+
+            console.log('🚀 协作编辑器已就绪');
+            console.log('   📡 多人协作: BroadcastChannel + localStorage');
+            console.log('   🔐 初始密码: 123456');
+            console.log('   🚨 连续错误上限:', MAX_ERROR_COUNT, '次');
+            console.log('   💡 快捷键: Ctrl+S 保存 | Esc 关闭弹窗');
+            console.log('   👤 用户ID:', myUserId);
+        })();
+    </script>
+</body>
+</html>
